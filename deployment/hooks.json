@@ -4,14 +4,59 @@
         "execute-command": "/home/ubuntu/refresh.sh",
         "command-working-directory": "/home/ubuntu/",
         "trigger-rule": {
-            "match": {
-                "type": "payload-hmac-sha256",
-                "secret": "TO_BE_REPLACED",
-                "parameter": {
-                    "source": "header",
-                    "name": "X-Hub-Signature-256"
+            "and": [
+                {
+                    "match": {
+                        "type": "payload-hmac-sha256",
+                        "secret": "TO_BE_REPLACED",
+                        "parameter": {
+                            "source": "header",
+                            "name": "X-Hub-Signature-256"
+                        }
+                    }
+                },
+                {
+                    "match":{
+                        "type": "value",
+                        "value": "workflow_run",
+                        "parameter":{
+                            "source": "header",
+                            "name": "X-GitHub-Event"
+                        }
+                    }
+                },
+                {
+                    "match":{
+                        "type": "value",
+                        "value": "completed",
+                        "parameter":{
+                            "source": "payload",
+                            "name": "action"
+                        }
+                    }
+                },
+                {
+                    "match": {
+                        "type": "value",
+                        "value": "success",
+                        "parameter":{
+                            "source":"payload",
+                            "name": "workflow_run.conclusion"
+                        }
+                    }
+                },
+                {
+                    "match": {
+                       "type": "value",
+                       "value": "Build and push Docker image",
+                       "parameter": {
+                        "source": "payload",
+                        "name": "workflow_run.name"
+                       } 
+                    }
                 }
-            }
+            ]
+            
         }
     }
 ]

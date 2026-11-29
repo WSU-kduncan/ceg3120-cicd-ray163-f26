@@ -187,6 +187,50 @@ To verify that the webhook accepts authorized requests, I created a curl simulat
 
 ***Note the PASTED_SECRET was actually the hexadecimal secret I have stored offline. It was not included to prevent leaking the secret.***
 
+### Workflow Trigger
+
+The original webhook configuration would execute the refresh whenever a valid signature was received. I updated `hooks.json` to use `and` rule that requires all conditions to be met:
+
+- The HMAC-SHA256 signature is valid.
+- The GitHub event is a `workflow_run`.
+- The workflow action is `completed`.
+- The workflow conclusion was `success`.
+- The workflow name is `Build and push Docker image`.
+
+I chose the `workflow_run` event isntead of `push` because the event could trigger the refresh script before the GitHub Actions finished building and publishing the Docker image.
+
+The existing CI workflow is designed to only run when a version tag is pushed. Which allowed this to work well with this design.
+
+### Workflow Trigger Testing
+
+I tested the updated webhook configuration by simulating a failed and a successful Github workflow.
+
+The failed workflow was simulated using the payload:
+
+`PAYLOAD='{"action":"completed","workflow_run":{"name":"Build and push Docker image","conclusion":"failure"}}'`
+
+The webhook received the request but did not execute a refresh script as the trigger conditions were not met.
+
+A successful payload was simulated:
+
+`PAYLOAD='{"action":"completed","workflow_run":{"name":"Build and push Docker image","conclusion":"success"}}'`
+
+For the payloads I input my secret password as a local variable:
+
+`read -rs SECRET`
+
+After storing my secret locally I then created a new signature for each payload test and generated a new request using the two individual payloads:
+
+```bash
+SIGNATURE=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$SECRET" -hex | awk '{print $NF}')
+
+curl -i -X POST -H "Content-Type: application/json" -H "X-GitHub-Event: workflow_run" -H "X-Hub-Signature-256: sha256=$SIGNATURE" -d "$PAYLOAD" http://localhost:9000/hooks/Redeploy-akuma
+```
+The successful workflow triggered the refresh script. I verified the Docker container ID changed using `docker ps` confirming the container was replaced.
+
+After successful verification it is also important to:
+
+`unset SECRET SIGNATURE PAYLOAD`
 ### Troubleshooting
 
 During testing, the webhook returned an `exec format error` when attempting to execute `refresh.sh`. 
@@ -231,6 +275,13 @@ Screenshot of a simulated webhook request without a valid secret included. Fails
 
 Screenshot showing a valid signature will update the site
 
+![GitHub Trigger Test Failure](images/gitHubRejection.png)
+
+Shows the updated JSON refuses the refresh when the conditions are not met, in this case a failed build.
+
+![Successful GitHub Trigger Test](images/SuccessfulGitHubTest.png)
+
+Shows the JSON successfully builds when conditions are met.
 
 ## References
 
@@ -247,3 +298,5 @@ Screenshot showing a valid signature will update the site
 - [GitHub Validating Webhook Deliveries](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries) - Understanding the HMAC-SHA256 signature.
 
 - [OpenSSL - rand](https://docs.openssl.org/3.0/man1/openssl-rand/) - generating a random webhook secret.
+
+- [GitHub Payloads and Webhook Events](https://docs.github.com/en/webhooks/webhook-events-and-payloads) - Helps understand how workflow completion, conclusions, and name parameters work.
