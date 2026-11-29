@@ -289,6 +289,53 @@ After this update I attempted the testing again. Using `docker ps` to show the c
 
 ## Part 3 - GitHub Webhook
 
+### Security Group Configuration
+
+To allow GitHub to communicate with the webhook listener, I needed to allow inbound TCP traffic on port 9000. Instead of this being open to all address I wanted to restrict it to GitHub's IP. I obtained GitHub's published webhook IP ranges using the GitHub Meta API. These are a simple google search for GitHub IP addresses to find.
+
+I then added the following inbound rules to the RAY-CD-sg.
+
+| Protocol | Port | Source |
+| --- | --- | --- |
+| TCP | 9000 | 9.234.106.48/28 |
+| TCP | 9000 | 9.234.98.160/28 |
+| TCP | 9000 | 9.234.98.176/28 |
+| TCP | 9000 | 192.30.252.0/22 |
+| TCP | 9000 | 185.199.108.0/22 |
+| TCP | 9000 | 140.82.112.0/20 |
+| TCP | 9000 | 143.55.64.0/20 |
+
+I only included the IPv4 ranges since this instance uses an Elastic IPv4 IP. 
+
+### GitHub Webhook Configuration
+
+I configured the webhook in GitHub repository under Settings -> Webhooks.
+
+The webhook was configured with:
+
+| Settings | Value |
+| --- | --- |
+| Payload URL | http://184.198.77.240:9000/hooks/Redeploy-akuma |
+| Content Type | application/json |
+| Secret | Generated OpenSSL secret saved securely |
+| Event | Workflow runs |
+| Active | Enabled |
+
+I selected the workflow run event instead of push events to ensure that the Docker image has been built and published before the refresh script executes. The hook definition checks the workflow completed successfully.
+
+### GitHub Webhook Connectivity Test
+
+The initial webhook delivery failed to connect to the EC2 instance. I found the instance had shutdown and needed a startup cycle.
+
+I also noticed during checking that my initial URL was invalid and missing the /hooks/. 
+
+Once I corrected the URL and restarted the EC2 instance and verified the webhook was listening, I redelivered the GitHub ping.
+
+I checked the webhook service logs usings: `sudo journalctl -u webhook.service -n 15 --no-pager`
+
+The webhook successfully received the ping request from GitHub at the IP address `9.234.98.173` and returned a HTTP 200 response.
+
+Since this was just a ping it did not satisfy the trigger conditions since no workflow was completed. This confirmed GitHub communicated with the EC2 instance without unnecessary actions.
 ## Testing and Proof
 
 ![EC2 Instance & Security Group](images/EC2InstanceSG.png) 
@@ -331,6 +378,18 @@ Shows the updated JSON refuses the refresh when the conditions are not met, in t
 
 Shows the JSON successfully builds when conditions are met.
 
+![Webhook Secret](images/WebhookSecret.png)
+
+This screenshot shows the secret is configured but also hidden so it is not available to the general public.
+
+![Webhook Deliver](images/WebhookDelivery.png)
+
+Shows the initial failed ping and the successful redelivery
+
+![Incoming Ping](images/IncomingPing.png) 
+
+Screenshot showning the Github ping coming in and its successful 200 response
+
 ## References
 
 - [Systemctl Documentation](https://www.freedesktop.org/software/systemd/man/latest/systemctl.html) - Provides a great overview of systemctl, this was used specifically to see the flag, --now, that combines systemctl enable and systemctl start.
@@ -354,3 +413,11 @@ Shows the JSON successfully builds when conditions are met.
 - [Systemd.unit](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html) - Service dependencies and startup ordering.
 
 - [Systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html) - setting the user running the service.
+
+- [Google](https://google.com) - A search for "GitHub IP addresses" was performed to find the appropriate IP address for the project.
+
+- [Github Meta API](https://api.github.com/meta) - Gives the list of current GitHub IP addresses. Hooks appear towards the top of the list.
+
+- [Creating Webhooks on GitHub](https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks) - How to configure a repository webhook.
+
+- [Github Redelivery of webhook](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks) - Redeliver a test webhook.
