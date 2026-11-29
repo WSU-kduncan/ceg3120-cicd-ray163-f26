@@ -179,6 +179,22 @@ The configured webhook endpoint became:
 
 `http://184.198.77.240:9000/hooks/Redeploy-akuma`
 
+### Valid Signature Testing
+
+To verify that the webhook accepts authorized requests, I created a curl simulating the GitHub request.
+
+`curl -i POST -H "Content-Type: application/json" -H "X-Hub-Signature-256: sha256=PASTED_SECRET" -d '{}' http://localhost:9000/hooks/Redeploy-akuma`
+
+***Note the PASTED_SECRET was actually the hexadecimal secret I have stored offline. It was not included to prevent leaking the secret.***
+
+### Troubleshooting
+
+During testing, the webhook returned an `exec format error` when attempting to execute `refresh.sh`. 
+
+Inspecting `refresh.sh` I found that I had included an empty line at the begining of the file before `#!/bin/bash`. I removed this empty line manually in EC2 using `vim` and in the GitHub Repo.
+
+After this update I attempted the testing again. Using `docker ps` to show the container ID changed. It did confirming the webhook was successful in executing the refresh script.
+
 ## Part 3 - GitHub Webhook
 
 ## Testing and Proof
@@ -211,6 +227,9 @@ Screenshot showing the webhook was able to be manually started and successfully 
 
 Screenshot of a simulated webhook request without a valid secret included. Fails testing as should.
 
+![Valid Signature](images/ValidSignature.png)
+
+Screenshot showing a valid signature will update the site
 
 
 ## References
