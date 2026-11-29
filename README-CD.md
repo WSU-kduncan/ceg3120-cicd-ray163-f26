@@ -231,6 +231,54 @@ The successful workflow triggered the refresh script. I verified the Docker cont
 After successful verification it is also important to:
 
 `unset SECRET SIGNATURE PAYLOAD`
+
+This removes the local stored variables.
+
+### Configuring Webhook as a Systemd Service
+
+I created deployment/webhook.service to allow the webhook listener to run in the background automatically when the EC2 instance boots.
+
+The service is configured with:
+
+- After=docker.service - Starts webhook after Docker.
+- Requires=docker.service - Requires Docker to be started with the webhook service.
+- User=ubuntu - Runs webhook using the Ubuntu user that has access to the Docker.
+- ExecStart - Starts webhooks using hook configuration on port 9000 with verbose logging.
+- Restart=on-failure - Restarts the service if it fails
+- WantedBy=multi-user.target - Allows the service to start automatically during system boot.
+
+This file was transferred to EC2 from my local WSL terminal using:
+
+`scp -i ~/vockey.pem deployment/webhook.service ubuntu@184.198.77.240:~/webhook.service`
+
+On the EC2 instance, I copied the file to the systemd directory.
+
+`sudo cp webhook.service /etc/systemd/system/webhook.service`
+
+I followed this by reloading systemd and enabled the service.
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now webhook.service
+```
+
+The --now flag allowed me to start the service while enabling it to start automatically at boot. 
+
+I verified the service was running using `systemctl status webhook.service`.
+
+### Systemd Reboot Test
+
+To verify the webhook would start after a reboot, I restarted the EC2 instance using `sudo reboot`.
+
+After reconnecting via SSH I checked the status of systemd and docker.
+
+```bash
+sytemctl status webhook.service
+docker ps
+```
+
+The webhook service was enabled and running without having to manually start it. The `Redeploy-akuma` hook was loaded and listening on port 9000.
+
 ### Troubleshooting
 
 During testing, the webhook returned an `exec format error` when attempting to execute `refresh.sh`. 
@@ -300,3 +348,9 @@ Shows the JSON successfully builds when conditions are met.
 - [OpenSSL - rand](https://docs.openssl.org/3.0/man1/openssl-rand/) - generating a random webhook secret.
 
 - [GitHub Payloads and Webhook Events](https://docs.github.com/en/webhooks/webhook-events-and-payloads) - Helps understand how workflow completion, conclusions, and name parameters work.
+
+- [Systemd.service](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html) - Service execution and restart behavior.
+
+- [Systemd.unit](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html) - Service dependencies and startup ordering.
+
+- [Systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html) - setting the user running the service.

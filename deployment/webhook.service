@@ -1,0 +1,12 @@
+[Unit]
+Description=Akuma Fitness Webhook Listener
+After=docker.service
+Requires=docker.service
+
+[Service]
+User=ubuntu
+ExecStart=/usr/bin/webhook -hooks /home/ubuntu/hooks.json -port 9000 -verbose
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
