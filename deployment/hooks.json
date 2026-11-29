@@ -1,0 +1,17 @@
+[
+    {
+        "id": "Redeploy-akuma",
+        "execute-command": "/home/ubuntu/refresh.sh",
+        "command-working-directory": "/home/ubuntu/",
+        "trigger-rule": {
+            "match": {
+                "type": "payload-hmac-sha256",
+                "secret": "TO_BE_REPLACED",
+                "parameter": {
+                    "source": "header",
+                    "name": "X-Hub-Signature-256"
+                }
+            }
+        }
+    }
+]
