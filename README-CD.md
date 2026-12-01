@@ -2,6 +2,12 @@
 
 ## Project Overview
 
+
+
+### Tools and Technologies
+
+
+
 ## Part 1 - Script a Refresh
 
 ### EC2 Instance Details
@@ -336,6 +342,59 @@ I checked the webhook service logs usings: `sudo journalctl -u webhook.service -
 The webhook successfully received the ping request from GitHub at the IP address `9.234.98.173` and returned a HTTP 200 response.
 
 Since this was just a ping it did not satisfy the trigger conditions since no workflow was completed. This confirmed GitHub communicated with the EC2 instance without unnecessary actions.
+
+### End-to-End CD Testing
+
+To test the entire continuous deployment process, I changed the background color I previously changed to test CI back in web-content/style.css. This provided a visible change that could be used to easily verify the updated site was deployed.
+
+Before the deployment I took the existing Docker ID using `docker ps`.
+
+I committed and pushed the website chagnes using:
+
+```bash
+git add web-content/style.css
+git commit -m "Update website background for testing"
+git push origin main
+```
+
+This was a simple test to verify the workflow and webhook were triggering with the appropriate responses. No update to the website was noted and no webhook was triggered. 
+
+I then created and pushed a versioned tag to trigger the Action workflow.
+
+```bash
+git tag -a v1.2.0 -m "CD Version Test"
+git push origin v1.2.0
+```
+
+I was able to monitor the webhook service on the EC2 instance using `sudo journalctl -u webhook.service -f`
+
+The GitHub Actions workflow built an dpushed the updated Docker image. The webhook received many requests during this time, but it would not trigger the refresh script until all trigger conditions were met.
+
+The webhook automatically executed `/home/ubuntu/refresh.sh`. This stopped and removed the container. It pulled the updated image from Docker Hub and restarted the new container.
+
+After the deployment completed, I ran `docker ps` again and verified the image container ID had changed. I did a hard refresh of the website using `ctrl+F5` and verifeid the background color had changed back.
+
+### GitHub vs. Docker Hub Webhooks
+
+Both Github and Docker Hub have webhooks that can be used to automate deployment.
+
+| GitHub Webhooks | Docker Hub Webhooks |
+| --- | --- |
+| Can trigger based on GitHub Action events. | Triggers when an image is pushed to a Docker Hub Repository. |
+| Provides information about the workflow and its result | Provides information about the image repository and tag |
+| Can filter for successful workflow completion | Can filter incoming payload based ont image tag. |
+| Configured through GitHub Repositor settings | Configured throguh Docker Hub Repository settings. |
+
+I chose GitHub webhooks because GitHub Actions was configure in Project 6. By checking the workflow completed successfully I can ensure the image has been published before executing the refresh script. 
+
+GitHub also allows for a configured shared secret to verify incoming requests.
+
+Docker Hub webhooks would be a reasonable solution to only run the refresh after a successful push like I configured through GitHub. But, when I push to Docker it publishes multiple image tags, so I feel that this would run the script an unneccessary amount of times wihtout additional rules being added.
+
+Using GitHub allowed me to build on the existing configuration.
+
+And lastly, The project was designed around GitHub. Docker was not a viable option in my head due to this until I had to research to comapare the two sites.
+
 ## Testing and Proof
 
 ![EC2 Instance & Security Group](images/EC2InstanceSG.png) 
@@ -390,6 +449,34 @@ Shows the initial failed ping and the successful redelivery
 
 Screenshot showning the Github ping coming in and its successful 200 response
 
+![Pre-Version test](images/PreversionTest.png)
+
+A test of the website with the journactl logs in real time. Did a commit without a versioning tag. Did not update the website.
+
+![Successful v1.2.0](images/successfulversion.png)
+
+Screenshot showing the new webhook triggered a workflow action based on the triggers being met.
+
+![Docker V1.2.0](images/DockerVersion.png)
+
+Screenshot showing the updated docker version after the webhook ran.
+
+![Webhook Delivery Logs](images/WebhookDeliverylog.png)
+
+Screenshot showing the webhook delivery success.
+
+![PreWebhookDocker](images/PrewebhookDocker.png)
+
+Screenshot showing the pre webhook run docker id.
+
+![Post Webhook Docker](images/PostWebhookDocker.png)
+
+Screenshot showing the docker id updated after the webhook ran.
+
+![Updated website](images/webhookupdatedsite.png)
+
+Screenshot showing the website was updated by the webhook update.
+
 ## References
 
 - [Systemctl Documentation](https://www.freedesktop.org/software/systemd/man/latest/systemctl.html) - Provides a great overview of systemctl, this was used specifically to see the flag, --now, that combines systemctl enable and systemctl start.
@@ -407,6 +494,8 @@ Screenshot showning the Github ping coming in and its successful 200 response
 - [OpenSSL - rand](https://docs.openssl.org/3.0/man1/openssl-rand/) - generating a random webhook secret.
 
 - [GitHub Payloads and Webhook Events](https://docs.github.com/en/webhooks/webhook-events-and-payloads) - Helps understand how workflow completion, conclusions, and name parameters work.
+
+- [Docker Hub Webhooks](https://docs.docker.com/docker-hub/repos/manage/webhooks) - Researching Docker Hub webhooks to compare against GitHub Webhooks.
 
 - [Systemd.service](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html) - Service execution and restart behavior.
 
