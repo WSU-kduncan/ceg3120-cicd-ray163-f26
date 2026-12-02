@@ -76,7 +76,7 @@ After the EC2 instance is set up, I connected to the server using SSH and instal
 
 ```bash
 sudo apt update
-sudo apt insall -y docker.io
+sudo apt install -y docker.io
 sudo systemctl enable --now docker
 ```
 The `--now flag` configures Docker to start automatically at boot and starts Docker immediately. This flag prevents needing the two commands utilized in my previous projects. 
@@ -108,7 +108,7 @@ I verified it was running with `docker ps` which showed the container running. O
 
 ### Docker Refresh Script
 
-A script called deployment/refresh.sh was created and placed in the deployment folder. This script updates the website container when a newer Docker image is available. 
+A script called [refresh.sh](deployment/refresh.sh) was created and placed in the deployment folder. This script updates the website container when a newer Docker image is available. 
 
 The script stops and removes the existing akuma-fitness container. It then pulls the latest image from DockerHub and starts a new container.
 
@@ -156,7 +156,7 @@ Webhook is used to listen for HTTP requests and refresh script when the trigger 
 
 ### Hook Configuration
 
-I created a JSON configuration named deployment/hooks.json in the deployment folder using VS code. 
+I created a JSON configuration named [hooks.json](deployment/hooks.json) in the deployment folder using VS code. 
 
 I creaeted this file usign the following settings:
 
@@ -266,7 +266,7 @@ This removes the local stored variables.
 
 ### Configuring Webhook as a Systemd Service
 
-I created deployment/webhook.service to allow the webhook listener to run in the background automatically when the EC2 instance boots.
+I created [webhook.service](deployment/webhook.service) to allow the webhook listener to run in the background automatically when the EC2 instance boots.
 
 The service is configured with:
 
@@ -303,7 +303,7 @@ To verify the webhook would start after a reboot, I restarted the EC2 instance u
 After reconnecting via SSH I checked the status of systemd and docker.
 
 ```bash
-sytemctl status webhook.service
+systemctl status webhook.service
 docker ps
 ```
 
@@ -413,9 +413,11 @@ I chose GitHub webhooks because GitHub Actions was configure in Project 6. By ch
 
 GitHub also allows for a configured shared secret to verify incoming requests.
 
-Docker Hub webhooks would be a reasonable solution to only run the refresh after a successful push like I configured through GitHub. But, when I push to Docker it publishes multiple image tags, so I feel that this would run the script an unneccessary amount of times wihtout additional rules being added.
+Docker Hub webhooks would be a reasonable solution to only run the refresh after a successful push like I configured through GitHub. But, when I push to Docker it publishes multiple image tags, so I feel that this would run the script an unneccessary amount of times without additional rules being added.
 
 Using GitHub allowed me to build on the existing configuration.
+
+GitHub Provides an HMAC-SHA256 signature that allows the receiver to verify that the payload was signed using a shared secret. Docker Hub provides image push notifications, but its documentation does not describe an equivalent signature. GitHub's documented signature verification was another reason that selecting GitHub was better for deployment.
 
 And lastly, The project was designed around GitHub. Docker was not a viable option in my head due to this until I had to research to comapare the two sites.
 
