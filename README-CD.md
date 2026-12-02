@@ -58,7 +58,7 @@ The security group Ray-CD-sg was created to control the connections reaching the
 | Port | Source | Purpose |
 | --- | --- | --- |
 | 22 | 184.58.98.82/32 | SSH access for Home |
-| 22 | 168.155.233.46/32 | SSH access for Work |
+| 22 | 162.155.233.46/32 | SSH access for Work |
 | 22 | 130.108.0.0/16 | SSH access from Wright State |
 | 80 | 0.0.0.0/0 | Public access to the website |
 | 9000 | 184.58.98.82/32 | Webhook testing Home |
@@ -346,7 +346,7 @@ The webhook was configured with:
 
 | Settings | Value |
 | --- | --- |
-| Payload URL | http://184.198.77.240:9000/hooks/`Redeploy-akuma` |
+| Payload URL | http://184.198.77.240:9000/hooks/Redeploy-akuma |
 | Content Type | application/json |
 | Secret | Generated OpenSSL secret saved securely |
 | Event | Workflow runs |
@@ -426,7 +426,7 @@ This screenshot shows the instance built and running, as well as, the inbound se
 
 This screenshot shows the website running via the docker image at the EIP assigned to the EC2 instance.
 
-![Docker without sudo](images/DockerWithoutsudo.png)
+![Docker without sudo](images/DockerWithoutSudo.png)
 
 This screenshot shows the Docker version and Docker container running without the use of sudo
 
