@@ -2,43 +2,43 @@
 
 ## Project Overview
 
-The goal of this project was to implement continuous deployment by building on the CI pipeline created in Project 6. This allows changes to the website to be automatically deployed to an EC2 instance without manually updating the Docker container.
+The goal of this project was to implement continuous deployment by building on the CI pipeline created in Project 6. This allows website changes to be automatically deployed to an EC2 instance without manually updating the Docker container.
 
-When a new semantic version tag is pushed to GitHub, GitHub actions builds and publishes the updated Docker image to Docker Hub. After the workflow is completed successfully, GitHub sends a webhook request to the EC2 instance. The webhook listener validates the request and executes a Bash script that replaces the existing Docker container with the newly updated image.
+When a new semantic version tag is pushed to GitHub, GitHub Actions builds and publishes the updated Docker image to Docker Hub. After the workflow completes successfully, GitHub sends a webhook request to the EC2 instance. The webhook listener validates the request and executes a Bash script that replaces the existing container with the updated image.
 
 ### Tools and Technologies
 
 | Tool | Purpose |
 | --- | --- |
 | Git | Track website and deployment configuration changes and manage version tags. |
-| GitHub | Host the respository and send webhook events |
+| GitHub | Host the repository and send webhook events |
 | GitHub Actions | Automatically build and publish Docker images. |
 | Docker Hub | Store and distribute Docker images |
 | AWS EC2 | Host the website and webhook listener |
-| AWS Security Group | Control incoming network traffc |
+| AWS Security Group | Control incoming network traffic |
 | Docker | Run the website inside a container |
 | Webhook (adnanh/webhook) | Receive and validate the GitHub webhook requests |
 | Bash | Automate the Docker container replacement process |
 | systemd | Manage the webhook listener and automatically start it after a reboot |
 | OpenSSL | Generate the webhook secret and create signatures for testing |
 
-The final completed pipeline was successfully tested by changing the background color from the blue it was updated to in project 6 back to black. By tagging it with `v1.2.0` and pushing it to the repository the website was automatically updated without manual interventions.
+I successfully tested the pipeline by changing the website background from blue back to black and pushing the `v1.2.0` tag. The website updated automatically without manual intervention.
 
 ### CD Workflow Diagram
 
 ![CD Workflow Diagram](images/CDdiagram.png)
 
-The diagram above was created using Lucidchart and represents the completed CI/CD pipeline implemented during this project. Website changes are made locally in VS Code and pushed to GitHub. When a new version tag is pushed, GitHub Actions build and publish the updated Docker image to Docker Hub. After the workflow completes successfully GitHub uses a webhook request.
+The diagram above was created using Lucidchart and represents the completed CI/CD pipeline. Website changes are made locally in VS Code and pushed to GitHub.
 
-The webhook listener runs as a systemd service and receives requests on port 9000. After validating the HMAC-SHA256 signature and seeing the workflow completed successfully, the listener calls and runs the refresh.sh script. The script stops and removes the old Docker container. It then pulls the latest image from Docker Hub and starts the new container. The updated website is then viewable to the internet through the Elastic IP. 
+The webhook listener runs as a systemd service on port 9000. After validating the HMAC-SHA256 signature and confirming the workflow completed successfully, it executes `refresh.sh`. The script replaces the Docker container, and the updated website is accessible through the Elastic IP.
 
 ## Part 1 - Script a Refresh
 
 ### EC2 Instance Details
 
-For this project, I created an AWS EC2 instance to host Akuma Fitness website using Docker. 
+For this project, I created an AWS EC2 instance to host the Akuma Fitness website using Docker.
 
-The instance was created manually through the AWS EC2 Console using this configuration
+I created the instance manually through the AWS EC2 console using the following configuration:
 
 | Setting | Configuration |
 | --- | --- |
@@ -49,7 +49,7 @@ The instance was created manually through the AWS EC2 Console using this configu
 | Elastic IP | 184.198.77.240 |
 | Security Group | Ray-CD-sg |
 
-An Elastic IP was allocated and associated to create a consistent IP address. This will allow webhooks to be sent to the same address.
+I associated an Elastic IP with the instance so webhook requests could be sent to a consistent address.
 
 ### Security Group Configuration
 
@@ -64,77 +64,76 @@ The security group Ray-CD-sg was created to control the connections reaching the
 | 9000 | 184.58.98.82/32 | Webhook testing Home |
 | 9000 | 162.155.233.46/32 | Webhook testing Work |
 
-SSH was restricted to prevent unauthorized remote access. The project specifically calls for home and wright state, I included work as well since I do a lot of schoolwork while at work.
+SSH was restricted to home, work, and Wright State. The project requires home and Wright State access, but I included work since I do a lot of schoolwork there.
 
-Port 80 allows the website to be accessed publicly.
-
-Port 9000 is reserved for webhook testing as defined by the project.
+Port 80 allows public access to the website, while port 9000 is used for webhook testing.
 
 ### Docker Installation and Website Deployment
 
-After the EC2 instance is set up, I connected to the server using SSH and installed Docker using the Ubuntu Package manager.
+After setting up the EC2 instance, I connected using SSH and installed Docker using the Ubuntu package manager.
 
 ```bash
 sudo apt update
 sudo apt install -y docker.io
 sudo systemctl enable --now docker
 ```
-The `--now flag` configures Docker to start automatically at boot and starts Docker immediately. This flag prevents needing the two commands utilized in my previous projects. 
+The `--now` flag starts Docker immediately while `enable` configures it to start automatically at boot. This combines two commands I used in previous projects.
 
-I then added Ubuntu to the Docker group so Docker commands can be ran without the need of sudo.
+I then added the `ubuntu` user to the Docker group so Docker commands could be run without `sudo`.
 
 ```bash
 sudo usermod -aG docker ubuntu
 newgrp docker
 ```
 
-This command was verified by using the commands `docker --version` and `docker ps`. Both commands loaded without requiring sudo.
+I verified this using `docker --version` and `docker ps` without `sudo`.
 
 ### Pulling and Running the Website
 
-I pulled my Akuma Fitness Image from DockerHub using:
+I pulled my Akuma Fitness image from Docker Hub using:
 
-`docker pull kan0sh1/akuma-fitness:latest`
-
+```bash
+docker pull kan0sh1/akuma-fitness:latest
+```
 I started the website container with:
 
-`docker run -d --name akuma-fitness --restart always -p 80:80 kan0sh1/akuma-fitness:latest`
+```bash
+docker run -d --name akuma-fitness --restart always -p 80:80 kan0sh1/akuma-fitness:latest
+```
+- `-d` runs the container in the background.
 
-- `-d` tells the container to run in the background. Since this container is designed to host a website, detached mode is the best option as opposed to an interactive terminal session(`-it`).
+- `--restart always` automatically restarts the container when needed.
+- `-p 80:80` maps port 80 on the EC2 instance to port 80 inside the container.
 
-- `--restart always` tells Docker to automatically restart the container if it stops or when Docker restarts. Port 80 from the EC2 instance is mapped to port 80 inside the container so visitors can access the Apache web server.
-
-I verified it was running with `docker ps` which showed the container running. Opening the EIP `184.198.77.240` in my browser found the website loaded successfully, meaning all aspects of the container and security group applicable to this point were working as intended.
+I verified the container was running using `docker ps` and confirmed the website loaded at `http://184.198.77.240`.
 
 ### Docker Refresh Script
 
-A script called [refresh.sh](deployment/refresh.sh) was created and placed in the deployment folder. This script updates the website container when a newer Docker image is available. 
+I created [refresh.sh](deployment/refresh.sh) in the deployment folder to update the website container when a newer Docker image is available.
 
-The script stops and removes the existing akuma-fitness container. It then pulls the latest image from DockerHub and starts a new container.
+The script stops and removes the existing `akuma-fitness` container, pulls the latest image from Docker Hub, and starts a new container.
 
-The `set -e` flag was used so the script will stop if a command fails. The replacment container uses --restart always so Docker will automatically restart when needed. 
+The `set -e` option stops the script if a command fails. The replacement container uses `--restart always`.
 
 ### Testing the Refresh Script
 
-The script was created in VS Code and trasnferred to EC2 instance using scp. After making the script executable, `chmod +x`, it was tested manually. 
+I created the script in VS Code, transferred it to the EC2 instance using `scp`, and made it executable using `chmod +x refresh.sh`.
 
-Using docker ps I was able to see the existing container ID. 
+Before running the script, I used `docker ps` to record the existing container ID.
 
-Run the script with `./refresh.sh`
+I ran the script using `./refresh.sh`.
 
-After running the script I ran `docker ps` again to see and compare the container ID. Comparing the two found it had changed, which confirms the old container was removed and new one was created. 
+After running the script, I used `docker ps` again. The container ID had changed, confirming the old container was replaced.
 
-I then verified that the Akuma Fitness website was still available. http://184.198.77.240 in the broweser.
-
-This verified the script could replace the container succesfully. 
+I also verified that the website was still available at `http://184.198.77.240`.
 
 ### Testing the Restart Policy
 
-The website container was configured with `--restart always` option so that Dcker would automatically restart when the EC2 instance was rebooted. 
+To test the `--restart always` policy, I rebooted the EC2 instance using `sudo reboot`.
 
-This was an easy test, using `sudo reboot`, I waited for the instance to restart. After which time, I was able to reconnect through SSH and verify the container was running using `docker ps`.
+After reconnecting through SSH, I verified the container was running using `docker ps`.
 
-With the container still running after the reboot, I also confirmed the site was still loading in the browser.
+I also confirmed the website still loaded in the browser.
 
 ## Part 2 - Webhook Listener
 
@@ -146,80 +145,80 @@ I installed adnanh/webhook on my EC2 instance using the Ubuntu package manager.
 sudo apt update
 sudo apt install -y webhook
 ```
-After installing the webhook, I tested its installation by checking its version.
+I verified the installation using:
 
-`webhook -version`
-
+```bash
+webhook -version
+```
 The installed version was 2.8.0.
 
-Webhook is used to listen for HTTP requests and refresh script when the trigger conditions are met.
+Webhook listens for HTTP requests and executes the refresh script when the trigger conditions are met.
 
 ### Hook Configuration
 
-I created a JSON configuration named [hooks.json](deployment/hooks.json) in the deployment folder using VS code. 
+I created [hooks.json](deployment/hooks.json) in the deployment folder using VS Code.
 
-I creaeted this file usign the following settings:
+The file uses the following settings:
 
 | Setting | Purpose |
 | --- | --- |
-| id | Identifies the hooks as Redeploy-akuma |
+| id | Identifies the hook as `Redeploy-akuma` |
 | execute-command | Executes refresh.sh |
-| command-working-directory | sets /home/ubuntu as the working directory |
+| command-working-directory | Sets `/home/ubuntu` as the working directory |
 | trigger-rule | Defines the conditions required to execute the script |
-| payload-hmac-sha256 | Checks the signature of incoming request is valid |
+| payload-hmac-sha256 | Checks whether the incoming request signature is valid |
 | X-Hub-Signature-256 | Identifies the header containing the signature |
 
-The HMAC-SHA256 trigger rule was configured to prevent unauthorized requests from executing the refresh script.
+The HMAC-SHA256 trigger rule prevents requests without a valid signature from executing the refresh script.
 
-For the Repo version the secret was made as a placeholder so the key is not stored in a public location.
+The repository version uses a placeholder instead of the actual secret.
 
 ### Generating the Webhook Secret
 
 I generated a random secret from my local WSL terminal using OpenSSL.
 
-`openssl rand -hex 32`
+```bash
+openssl rand -hex 32
+```
+This generates a 64-character hexadecimal secret shared between GitHub and the webhook listener for signature verification.
 
-This generates a 64-character hexadecimal secret hat will be shared between Github and webhook listener for signature verification. 
-
-OpenSSL was chosen to generate the secret as it provides a cryptographically secure random value. I already have this located in my WSL environment and using the hexadecimal output made the secret easy to include in a JSON.
+I chose OpenSSL because it generates cryptographically secure random values, was already installed in my WSL environment, and provides hexadecimal output that is easy to include in JSON.
 
 ### Transferring the Configuration to EC2
 
-After creating the configuration file in VS Code, I transferred it to EC2 instance using SCP.
+I transferred the configuration file to the EC2 instance using SCP.
 
-`scp -i ~/vockey.pem deployment/hooks.json ubuntu@184.198.77.240:~/hooks.json`
+```bash
+scp -i ~/vockey.pem deployment/hooks.json ubuntu@184.198.77.240:~/hooks.json
+```
+On the EC2 instance, I restricted file permissions to `600`:
 
-On the EC2 isntance access to the file was restricted to 600
-
-`chmod 600 hooks.json`
-
+```bash
+chmod 600 hooks.json
+```
 This ensures that only the file owner is able to read or modify the file.
 
-The configuration file was modified in EC2 to replace the secret placeholder with the secret generated by OpenSSL. The actual generated secret was never included in the GitHub repository.
+I replaced the placeholder on the EC2 instance with the generated secret. The actual secret was never included in the GitHub repository.
 
 ### Starting the Webhook Listener
 
 I manually started the webhook listener to verify that the configuration file loaded.
 
-`webhook -hooks hooks.json -port 9000 -verbose`
-
-The `-hooks` option specifies the configuration file, `-port` specifies the listening port, and `-verbose` provides detailed logs to allow for troubleshooting.
+```bash
+webhook -hooks hooks.json -port 9000 -verbose
+```
+The `-hooks` option specifies the configuration file, `-port` specifies the listening port, and `-verbose` provides detailed logs for troubleshooting.
 
 The configured webhook endpoint became:
 
 `http://184.198.77.240:9000/hooks/Redeploy-akuma`
-
 ### Valid Signature Testing
 
-To verify that the webhook accepts authorized requests, I created a curl simulating the GitHub request.
-
-`curl -i POST -H "Content-Type: application/json" -H "X-Hub-Signature-256: sha256=PASTED_SECRET" -d '{}' http://localhost:9000/hooks/Redeploy-akuma`
-
-***Note the PASTED_SECRET was actually the hexadecimal secret I have stored offline. It was not included to prevent leaking the secret.***
+I tested signature validation by simulating a GitHub request. The signed request procedure is shown under Workflow Trigger Testing.
 
 ### Workflow Trigger
 
-The original webhook configuration would execute the refresh whenever a valid signature was received. I updated `hooks.json` to use `and` rule that requires all conditions to be met:
+The original configuration executed the refresh whenever a valid signature was received. I updated `hooks.json` to use an `and` rule requiring all of the following conditions:
 
 - The HMAC-SHA256 signature is valid.
 - The GitHub event is a `workflow_run`.
@@ -227,46 +226,48 @@ The original webhook configuration would execute the refresh whenever a valid si
 - The workflow conclusion was `success`.
 - The workflow name is `Build and push Docker image`.
 
-I chose the `workflow_run` event isntead of `push` because the event could trigger the refresh script before the GitHub Actions finished building and publishing the Docker image.
+I chose `workflow_run` instead of `push` because a push event could trigger the refresh before GitHub Actions finishes publishing the Docker image.
 
-The existing CI workflow is designed to only run when a version tag is pushed. Which allowed this to work well with this design.
+The existing CI workflow only runs when a version tag is pushed, which works well with this design.
 
 ### Workflow Trigger Testing
 
-I tested the updated webhook configuration by simulating a failed and a successful Github workflow.
+I tested the updated configuration by simulating failed and successful GitHub workflows.
 
 The failed workflow was simulated using the payload:
 
-`PAYLOAD='{"action":"completed","workflow_run":{"name":"Build and push Docker image","conclusion":"failure"}}'`
-
-The webhook received the request but did not execute a refresh script as the trigger conditions were not met.
+```bash
+PAYLOAD='{"action":"completed","workflow_run":{"name":"Build and push Docker image","conclusion":"failure"}}'
+```
+The webhook received the request but did not execute the refresh script because the trigger conditions were not met.
 
 A successful payload was simulated:
 
-`PAYLOAD='{"action":"completed","workflow_run":{"name":"Build and push Docker image","conclusion":"success"}}'`
+```bash
+PAYLOAD='{"action":"completed","workflow_run":{"name":"Build and push Docker image","conclusion":"success"}}'
+```
+For both tests, I entered my secret into a local shell variable:
 
-For the payloads I input my secret password as a local variable:
-
-`read -rs SECRET`
-
-After storing my secret locally I then created a new signature for each payload test and generated a new request using the two individual payloads:
+```bash
+read -rs SECRET
+```
+I generated a signature and sent a request for each payload using:
 
 ```bash
 SIGNATURE=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$SECRET" -hex | awk '{print $NF}')
 
 curl -i -X POST -H "Content-Type: application/json" -H "X-GitHub-Event: workflow_run" -H "X-Hub-Signature-256: sha256=$SIGNATURE" -d "$PAYLOAD" http://localhost:9000/hooks/Redeploy-akuma
 ```
-The successful workflow triggered the refresh script. I verified the Docker container ID changed using `docker ps` confirming the container was replaced.
+The successful workflow triggered the refresh script. I verified the container ID changed using `docker ps`.
 
-After successful verification it is also important to:
+After testing, I removed the local variables using:
 
-`unset SECRET SIGNATURE PAYLOAD`
-
-This removes the local stored variables.
-
+```bash
+unset SECRET SIGNATURE PAYLOAD
+```
 ### Configuring Webhook as a Systemd Service
 
-I created [webhook.service](deployment/webhook.service) to allow the webhook listener to run in the background automatically when the EC2 instance boots.
+I created [webhook.service](deployment/webhook.service) so the webhook listener runs in the background and starts automatically when the EC2 instance boots.
 
 The service is configured with:
 
@@ -277,51 +278,51 @@ The service is configured with:
 - Restart=on-failure - Restarts the service if it fails
 - WantedBy=multi-user.target - Allows the service to start automatically during system boot.
 
-This file was transferred to EC2 from my local WSL terminal using:
+I transferred the file from my local WSL terminal using:
 
-`scp -i ~/vockey.pem deployment/webhook.service ubuntu@184.198.77.240:~/webhook.service`
-
+```bash
+scp -i ~/vockey.pem deployment/webhook.service ubuntu@184.198.77.240:~/webhook.service
+```
 On the EC2 instance, I copied the file to the systemd directory.
 
-`sudo cp webhook.service /etc/systemd/system/webhook.service`
-
-I followed this by reloading systemd and enabled the service.
+```bash
+sudo cp webhook.service /etc/systemd/system/webhook.service
+```
+I then reloaded systemd and enabled the service:
 
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now webhook.service
 ```
 
-The --now flag allowed me to start the service while enabling it to start automatically at boot. 
-
 I verified the service was running using `systemctl status webhook.service`.
 
 ### Systemd Reboot Test
 
-To verify the webhook would start after a reboot, I restarted the EC2 instance using `sudo reboot`.
+I rebooted the EC2 instance using `sudo reboot` to verify the webhook service would start automatically.
 
-After reconnecting via SSH I checked the status of systemd and docker.
+After reconnecting through SSH, I checked the webhook service and Docker container:
 
 ```bash
 systemctl status webhook.service
 docker ps
 ```
 
-The webhook service was enabled and running without having to manually start it. The `Redeploy-akuma` hook was loaded and listening on port 9000.
+The webhook service was running without manual intervention. The `Redeploy-akuma` hook was loaded and listening on port 9000.
 
 ### Troubleshooting
 
-During testing, the webhook returned an `exec format error` when attempting to execute `refresh.sh`. 
+During testing, the webhook returned an `exec format error` when attempting to execute `refresh.sh`.
 
-Inspecting `refresh.sh` I found that I had included an empty line at the begining of the file before `#!/bin/bash`. I removed this empty line manually in EC2 using `vim` and in the GitHub Repo.
+I found an empty line before `#!/bin/bash` in `refresh.sh`. I removed it on the EC2 instance using `vim` and in the GitHub repository.
 
-After this update I attempted the testing again. Using `docker ps` to show the container ID changed. It did confirming the webhook was successful in executing the refresh script.
+I repeated the test and confirmed the container ID changed, showing the webhook successfully executed the refresh script.
 
 ## Part 3 - GitHub Webhook
 
 ### Security Group Configuration
 
-To allow GitHub to communicate with the webhook listener, I needed to allow inbound TCP traffic on port 9000. Instead of this being open to all address I wanted to restrict it to GitHub's IP. I obtained GitHub's published webhook IP ranges using the GitHub Meta API. These are a simple google search for GitHub IP addresses to find.
+To allow GitHub to communicate with the webhook listener, I allowed inbound TCP traffic on port 9000 from GitHub’s published webhook IP ranges rather than opening it to all addresses. I obtained the ranges using the GitHub Meta API.
 
 I then added the following inbound rules to the RAY-CD-sg.
 
@@ -335,45 +336,45 @@ I then added the following inbound rules to the RAY-CD-sg.
 | TCP | 9000 | 140.82.112.0/20 |
 | TCP | 9000 | 143.55.64.0/20 |
 
-I only included the IPv4 ranges since this instance uses an Elastic IPv4 IP. 
+I only included IPv4 ranges because the instance uses an Elastic IPv4 address. While adding these I also removed my work IP as a 9000 port testing site.
 
 ### GitHub Webhook Configuration
 
-I configured the webhook in GitHub repository under Settings -> Webhooks.
+I configured the webhook in the GitHub repository under **Settings > Webhooks**.
 
 The webhook was configured with:
 
 | Settings | Value |
 | --- | --- |
-| Payload URL | http://184.198.77.240:9000/hooks/Redeploy-akuma |
+| Payload URL | http://184.198.77.240:9000/hooks/`Redeploy-akuma` |
 | Content Type | application/json |
 | Secret | Generated OpenSSL secret saved securely |
 | Event | Workflow runs |
 | Active | Enabled |
 
-I selected the workflow run event instead of push events to ensure that the Docker image has been built and published before the refresh script executes. The hook definition checks the workflow completed successfully.
+I selected workflow run events so the hook could check for successful completion before executing the refresh script.
 
 ### GitHub Webhook Connectivity Test
 
-The initial webhook delivery failed to connect to the EC2 instance. I found the instance had shutdown and needed a startup cycle.
+The initial webhook delivery failed because the EC2 instance had shut down.
 
-I also noticed during checking that my initial URL was invalid and missing the /hooks/. 
+I also found that the original URL was missing `/hooks/`.
 
-Once I corrected the URL and restarted the EC2 instance and verified the webhook was listening, I redelivered the GitHub ping.
+After correcting the URL, restarting the instance, and verifying the listener was running, I redelivered the GitHub ping.
 
-I checked the webhook service logs usings: `sudo journalctl -u webhook.service -n 15 --no-pager`
+I checked the service logs using `sudo journalctl -u webhook.service -n 15 --no-pager`.
 
-The webhook successfully received the ping request from GitHub at the IP address `9.234.98.173` and returned a HTTP 200 response.
+The listener received the GitHub ping from `9.234.98.173` and returned an HTTP 200 response.
 
-Since this was just a ping it did not satisfy the trigger conditions since no workflow was completed. This confirmed GitHub communicated with the EC2 instance without unnecessary actions.
+The ping did not meet the deployment trigger conditions, confirming GitHub could communicate with the instance without triggering a refresh.
 
 ### End-to-End CD Testing
 
-To test the entire continuous deployment process, I changed the background color I previously changed to test CI back in web-content/style.css. This provided a visible change that could be used to easily verify the updated site was deployed.
+To test continuous deployment, I changed the background color back to black in `web-content/style.css`. This provided a visible change to verify deployment.
 
-Before the deployment I took the existing Docker ID using `docker ps`.
+Before deployment, I recorded the existing container ID using `docker ps`.
 
-I committed and pushed the website chagnes using:
+I committed and pushed the website changes using:
 
 ```bash
 git add web-content/style.css
@@ -381,49 +382,43 @@ git commit -m "Update website background for testing"
 git push origin main
 ```
 
-This was a simple test to verify the workflow and webhook were triggering with the appropriate responses. No update to the website was noted and no webhook was triggered. 
+The website did not update and no webhook was triggered, as expected without a version tag.
 
-I then created and pushed a versioned tag to trigger the Action workflow.
+I then created and pushed a version tag to trigger the GitHub Actions workflow:
 
 ```bash
 git tag -a v1.2.0 -m "CD Version Test"
 git push origin v1.2.0
 ```
 
-I was able to monitor the webhook service on the EC2 instance using `sudo journalctl -u webhook.service -f`
+I monitored the webhook service using `sudo journalctl -u webhook.service -f`.
 
-The GitHub Actions workflow built an dpushed the updated Docker image. The webhook received many requests during this time, but it would not trigger the refresh script until all trigger conditions were met.
+GitHub Actions built and pushed the updated Docker image. The webhook received several requests but did not trigger the refresh until all conditions were met.
 
-The webhook automatically executed `/home/ubuntu/refresh.sh`. This stopped and removed the container. It pulled the updated image from Docker Hub and restarted the new container.
+The webhook automatically executed `/home/ubuntu/refresh.sh`, which replaced the container with the updated image from Docker Hub.
 
-After the deployment completed, I ran `docker ps` again and verified the image container ID had changed. I did a hard refresh of the website using `ctrl+F5` and verifeid the background color had changed back.
+After deployment, I verified the container ID changed using `docker ps`. I then refreshed the website using `Ctrl+F5` and confirmed the background color had changed back to black.
 
 ### GitHub vs. Docker Hub Webhooks
 
-Both Github and Docker Hub have webhooks that can be used to automate deployment.
+Both GitHub and Docker Hub have webhooks that can be used to automate deployment.
 
 | GitHub Webhooks | Docker Hub Webhooks |
 | --- | --- |
-| Can trigger based on GitHub Action events. | Triggers when an image is pushed to a Docker Hub Repository. |
+| Can trigger based on GitHub Actions events. | Triggers when an image is pushed to a Docker Hub Repository. |
 | Provides information about the workflow and its result | Provides information about the image repository and tag |
-| Can filter for successful workflow completion | Can filter incoming payload based ont image tag. |
-| Configured through GitHub Repositor settings | Configured throguh Docker Hub Repository settings. |
+| Can filter for successful workflow completion | Can filter incoming payload based on image tag. |
+| Configured through GitHub repository settings | Configured through Docker Hub repository settings. |
 
-I chose GitHub webhooks because GitHub Actions was configure in Project 6. By checking the workflow completed successfully I can ensure the image has been published before executing the refresh script. 
+I chose GitHub webhooks because GitHub Actions was already configured in Project 6. Checking for successful workflow completion ensures the image has been published before the refresh script runs.
 
-GitHub also allows for a configured shared secret to verify incoming requests.
+Docker Hub webhooks would also be a reasonable option. However, my workflow publishes multiple image tags, which could cause unnecessary refreshes without additional rules.
 
-Docker Hub webhooks would be a reasonable solution to only run the refresh after a successful push like I configured through GitHub. But, when I push to Docker it publishes multiple image tags, so I feel that this would run the script an unneccessary amount of times without additional rules being added.
-
-Using GitHub allowed me to build on the existing configuration.
-
-GitHub Provides an HMAC-SHA256 signature that allows the receiver to verify that the payload was signed using a shared secret. Docker Hub provides image push notifications, but its documentation does not describe an equivalent signature. GitHub's documented signature verification was another reason that selecting GitHub was better for deployment.
-
-And lastly, The project was designed around GitHub. Docker was not a viable option in my head due to this until I had to research to comapare the two sites.
+GitHub provides an HMAC-SHA256 signature that allows the receiver to verify the payload using a shared secret. Docker Hub provides image push notifications, but its documentation does not describe an equivalent signature. This was another reason I chose GitHub.
 
 ## Testing and Proof
 
-![EC2 Instance & Security Group](images/EC2InstanceSG.png) 
+![EC2 Instance & Security Group](images/EC2InstanceSG.png)
 
 This screenshot shows the instance built and running, as well as, the inbound security group rules created for this instance.
 
@@ -431,17 +426,17 @@ This screenshot shows the instance built and running, as well as, the inbound se
 
 This screenshot shows the website running via the docker image at the EIP assigned to the EC2 instance.
 
-![Docker without Sudo](images/DockerWithoutSudo.png)
+![Docker without sudo](images/DockerWithoutsudo.png)
 
-This screenshot shows the docker version and docker container running without the use of Sudo
+This screenshot shows the Docker version and Docker container running without the use of sudo
 
 ![Refresh Script](images/RefreshScript.png)
 
-This screenshot shows the container ID changing after succesful run of the refresh script.
+This screenshot shows the container ID changing after successful run of the refresh script.
 
 ![Restart In Action](images/DockerRestart.png)
 
-Screenshot showing the docker container restart policy works as intended.
+Screenshot showing the Docker container restart policy works as intended.
 
 ![webhook loading](images/WebhookWorking.png)
 
@@ -449,11 +444,11 @@ Screenshot showing the webhook was able to be manually started and successfully 
 
 ![Rejected Webhook](images/rejectedWebhook.png)
 
-Screenshot of a simulated webhook request without a valid secret included. Fails testing as should.
+Screenshot showing a simulated webhook request rejected because it lacked a valid signature.
 
 ![Valid Signature](images/ValidSignature.png)
 
-Screenshot showing a valid signature will update the site
+Screenshot showing the original signature validation test.
 
 ![GitHub Trigger Test Failure](images/gitHubRejection.png)
 
@@ -461,31 +456,31 @@ Shows the updated JSON refuses the refresh when the conditions are not met, in t
 
 ![Successful GitHub Trigger Test](images/SuccessfulGitHubTest.png)
 
-Shows the JSON successfully builds when conditions are met.
+Shows the webhook executing the refresh script when all trigger conditions are met.
 
 ![Webhook Secret](images/WebhookSecret.png)
 
 This screenshot shows the secret is configured but also hidden so it is not available to the general public.
 
-![Webhook Deliver](images/WebhookDelivery.png)
+![Webhook Delivery](images/WebhookDelivery.png)
 
 Shows the initial failed ping and the successful redelivery
 
-![Incoming Ping](images/IncomingPing.png) 
+![Incoming Ping](images/IncomingPing.png)
 
-Screenshot showning the Github ping coming in and its successful 200 response
+Screenshot showing the GitHub ping coming in and its successful 200 response
 
 ![Pre-Version test](images/PreversionTest.png)
 
-A test of the website with the journactl logs in real time. Did a commit without a versioning tag. Did not update the website.
+A test of the website with the journalctl logs in real time. Did a commit without a versioning tag. Did not update the website.
 
 ![Successful v1.2.0](images/successfulversion.png)
 
-Screenshot showing the new webhook triggered a workflow action based on the triggers being met.
+Screenshot showing the webhook triggered deployment after the workflow conditions were met.
 
 ![Docker V1.2.0](images/DockerVersion.png)
 
-Screenshot showing the updated docker version after the webhook ran.
+Screenshot showing the updated Docker version after the webhook ran.
 
 ![Webhook Delivery Logs](images/WebhookDeliverylog.png)
 
@@ -493,11 +488,11 @@ Screenshot showing the webhook delivery success.
 
 ![PreWebhookDocker](images/PrewebhookDocker.png)
 
-Screenshot showing the pre webhook run docker id.
+Screenshot showing the pre webhook run container ID.
 
 ![Post Webhook Docker](images/PostWebhookDocker.png)
 
-Screenshot showing the docker id updated after the webhook ran.
+Screenshot showing the container ID updated after the webhook ran.
 
 ![Updated website](images/webhookupdatedsite.png)
 
@@ -507,9 +502,9 @@ Screenshot showing the website was updated by the webhook update.
 
 - [Systemctl Documentation](https://www.freedesktop.org/software/systemd/man/latest/systemctl.html) - Provides a great overview of systemctl, this was used specifically to see the flag, --now, that combines systemctl enable and systemctl start.
 
-- [Docker without Sudo](https://docs.docker.com/engine/install/linux-postinstall) - Adding user to the Docker group so commands can run without sudo.
+- [Docker without sudo](https://docs.docker.com/engine/install/linux-postinstall) - Adding user to the Docker group so commands can run without sudo.
 
-- [Adnanh Webook](https://github.com/adnanh/webhook) - Webhook repository. Shows how to install and configure webhook in an ubuntu instance. 
+- [adnanh/webhook](https://github.com/adnanh/webhook) - Webhook repository. Shows how to install and configure webhook in an ubuntu instance.
 
 - [Hook Definition Documentation](https://github.com/adnanh/webhook/blob/master/docs/Hook-Definition.md) - configure hook ID, executable scripts, working directory, and signature verification rules.
 
@@ -529,12 +524,13 @@ Screenshot showing the website was updated by the webhook update.
 
 - [Systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html) - setting the user running the service.
 
-- [Google](https://google.com) - A search for "GitHub IP addresses" was performed to find the appropriate IP address for the project.
-
-- [Github Meta API](https://api.github.com/meta) - Gives the list of current GitHub IP addresses. Hooks appear towards the top of the list.
+- [GitHub Meta API](https://api.github.com/meta) - Gives the list of current GitHub IP addresses. Hooks appear towards the top of the list.
 
 - [Creating Webhooks on GitHub](https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks) - How to configure a repository webhook.
 
-- [Github Redelivery of webhook](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks) - Redeliver a test webhook.
+- [GitHub Redelivery of webhook](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks) - Redeliver a test webhook.
 
-- [Lucid Chart](https://lucidchart.com) - Used to create the architecture diagram to represent the project.
+- [Lucidchart](https://lucidchart.com) - Used to create the architecture diagram to represent the project.
+
+- [ChatGPT](https://chatgpt.com) - Used for the final formatting, grammar, and readability review of the README file. The original content and technical explanations were retained where possible.
+  - Prompt: "clean up this markdown. Clean up extra things that are unnecessary, but dont change the voice too singnificantly. Make the file an easy copy and paste markdown file"
