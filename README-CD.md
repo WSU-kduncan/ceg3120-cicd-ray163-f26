@@ -1,5 +1,42 @@
 # CEG 3120 Project 7 - Continuous Deployment
 
+## Table of Contents
+
+## Table of Contents
+
+- [Project Overview](#project-overview)
+  - [Tools and Technologies](#tools-and-technologies)
+  - [CD Workflow Diagram](#cd-workflow-diagram)
+- [Part 1 - Script a Refresh](#part-1---script-a-refresh)
+  - [EC2 Instance Details](#ec2-instance-details)
+  - [Security Group Configuration](#security-group-configuration)
+  - [Docker Installation and Website Deployment](#docker-installation-and-website-deployment)
+  - [Pulling and Running the Website](#pulling-and-running-the-website)
+  - [Docker Refresh Script](#docker-refresh-script)
+  - [Testing the Refresh Script](#testing-the-refresh-script)
+  - [Testing the Restart Policy](#testing-the-restart-policy)
+- [Part 2 - Webhook Listener](#part-2---webhook-listener)
+  - [Installing Webhook](#installing-webhook)
+  - [Hook Configuration](#hook-configuration)
+  - [Generating the Webhook Secret](#generating-the-webhook-secret)
+  - [Transferring the Configuration to EC2](#transferring-the-configuration-to-ec2)
+  - [Starting the Webhook Listener](#starting-the-webhook-listener)
+  - [Valid Signature Testing](#valid-signature-testing)
+  - [Workflow Trigger](#workflow-trigger)
+  - [Workflow Trigger Testing](#workflow-trigger-testing)
+  - [Configuring Webhook as a Systemd Service](#configuring-webhook-as-a-systemd-service)
+  - [Systemd Reboot Test](#systemd-reboot-test)
+  - [Troubleshooting](#troubleshooting)
+- [Part 3 - GitHub Webhook](#part-3---github-webhook)
+  - [Security Group Configuration](#security-group-configuration-1)
+  - [GitHub Webhook Configuration](#github-webhook-configuration)
+  - [GitHub Webhook Connectivity Test](#github-webhook-connectivity-test)
+  - [End-to-End CD Testing](#end-to-end-cd-testing)
+  - [GitHub vs. Docker Hub Webhooks](#github-vs-docker-hub-webhooks)
+- [Testing and Proof](#testing-and-proof)
+- [References](#references)
+
+
 ## Project Overview
 
 The goal of this project was to implement continuous deployment by building on the CI pipeline created in Project 6. This allows website changes to be automatically deployed to an EC2 instance without manually updating the Docker container.
@@ -550,5 +587,6 @@ Screenshot showing that a webhook containing invalid signature is rejected. Logs
 
 - [Lucidchart](https://lucidchart.com) - Used to create the architecture diagram to represent the project.
 
-- [ChatGPT](https://chatgpt.com) - Used for the final formatting, grammar, and readability review of the README file. The original content and technical explanations were retained where possible.
+- [ChatGPT](https://chatgpt.com) - Used for the final formatting, grammar, and readability review of the README file. The original content and technical explanations were retained where possible. Also used to make a table of contents.
   - Prompt: "clean up this markdown. Clean up extra things that are unnecessary, but dont change the voice too singnificantly. Make the file an easy copy and paste markdown file"
+  - Prompt: "generate a table of contents for this project" - Used after the formatting.
