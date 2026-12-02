@@ -2,11 +2,35 @@
 
 ## Project Overview
 
+The goal of this project was to implement continuous deployment by building on the CI pipeline created in Project 6. This allows changes to the website to be automatically deployed to an EC2 instance without manually updating the Docker container.
 
+When a new semantic version tag is pushed to GitHub, GitHub actions builds and publishes the updated Docker image to Docker Hub. After the workflow is completed successfully, GitHub sends a webhook request to the EC2 instance. The webhook listener validates the request and executes a Bash script that replaces the existing Docker container with the newly updated image.
 
 ### Tools and Technologies
 
+| Tool | Purpose |
+| --- | --- |
+| Git | Track website and deployment configuration changes and manage version tags. |
+| GitHub | Host the respository and send webhook events |
+| GitHub Actions | Automatically build and publish Docker images. |
+| Docker Hub | Store and distribute Docker images |
+| AWS EC2 | Host the website and webhook listener |
+| AWS Security Group | Control incoming network traffc |
+| Docker | Run the website inside a container |
+| Webhook (adnanh/webhook) | Receive and validate the GitHub webhook requests |
+| Bash | Automate the Docker container replacement process |
+| systemd | Manage the webhook listener and automatically start it after a reboot |
+| OpenSSL | Generate the webhook secret and create signatures for testing |
 
+The final completed pipeline was successfully tested by changing the background color from the blue it was updated to in project 6 back to black. By tagging it with `v1.2.0` and pushing it to the repository the website was automatically updated without manual interventions.
+
+### CD Workflow Diagram
+
+![CD Workflow Diagram](images/CDdiagram.png)
+
+The diagram above was created using Lucidchart and represents the completed CI/CD pipeline implemented during this project. Website changes are made locally in VS Code and pushed to GitHub. When a new version tag is pushed, GitHub Actions build and publish the updated Docker image to Docker Hub. After the workflow completes successfully GitHub uses a webhook request.
+
+The webhook listener runs as a systemd service and receives requests on port 9000. After validating the HMAC-SHA256 signature and seeing the workflow completed successfully, the listener calls and runs the refresh.sh script. The script stops and removes the old Docker container. It then pulls the latest image from Docker Hub and starts the new container. The updated website is then viewable to the internet through the Elastic IP. 
 
 ## Part 1 - Script a Refresh
 
@@ -510,3 +534,5 @@ Screenshot showing the website was updated by the webhook update.
 - [Creating Webhooks on GitHub](https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks) - How to configure a repository webhook.
 
 - [Github Redelivery of webhook](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks) - Redeliver a test webhook.
+
+- [Lucid Chart](https://lucidchart.com) - Used to create the architecture diagram to represent the project.
