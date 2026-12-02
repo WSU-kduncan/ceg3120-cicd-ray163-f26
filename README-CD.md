@@ -105,6 +105,8 @@ docker run -d --name akuma-fitness --restart always -p 80:80 kan0sh1/akuma-fitne
 - `--restart always` automatically restarts the container when needed.
 - `-p 80:80` maps port 80 on the EC2 instance to port 80 inside the container.
 
+The `-it` flag run the container interactively in a temrinal. This can be useful during testing and troubleshooting. The `-d` flag runs the container in the background. `-d` flag is used so the website can run without an attached terminal.
+
 I verified the container was running using `docker ps` and confirmed the website loaded at `http://184.198.77.240`.
 
 ### Docker Refresh Script
@@ -497,6 +499,22 @@ Screenshot showing the container ID updated after the webhook ran.
 ![Updated website](images/webhookupdatedsite.png)
 
 Screenshot showing the website was updated by the webhook update.
+
+![Final Security Group](images/FinalSecurityGroupRules.png)
+
+Screenshot showing the final security group rules for the project.
+
+![Docker Reboot Verification](images/DockerReboot.png)
+
+Screenshot showing the instance uptime after a reboot. Docker container is running with the uptime and the restart policy.
+
+![WebhookReboot](images/WebhookReboot.png)
+
+Screenshot showing the webhook service enabled and automatically starts after the EC2 isntance reboots. Also shows the hook loaded successfully.
+
+![Failed Webhook Verification](images/FailedWebhook.png)
+
+Screenshot showing that a webhook containing invalid signature is rejected. Logs show the signature validation failed. The Docker ID did not change verifying that the refresh script was not executed.
 
 ## References
 
