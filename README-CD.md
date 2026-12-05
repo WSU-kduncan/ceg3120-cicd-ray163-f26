@@ -257,17 +257,83 @@ I tested signature validation by simulating a GitHub request. The signed request
 
 ### Workflow Trigger
 
-The original configuration executed the refresh whenever a valid signature was received. I updated `hooks.json` to use an `and` rule requiring all of the following conditions:
+The original webhook configuration would execute the refresh script whenever a valid signature was received. I updated `hooks.json` to use an `and` rule so that additional conditions would need to be met before the script could execute.
 
-- The HMAC-SHA256 signature is valid.
-- The GitHub event is a `workflow_run`.
-- The workflow action is `completed`.
-- The workflow conclusion was `success`.
-- The workflow name is `Build and push Docker image`.
+The [Hook Rules Documentation](https://github.com/adnanh/webhook/blob/master/docs/Hook-Rules.md) provides examples of matching values from headers and payloads, as well as using an `and` rule to check multiple conditions.
 
-I chose `workflow_run` instead of `push` because a push event could trigger the refresh before GitHub Actions finishes publishing the Docker image.
+The conditions included in my configuration are:
 
-The existing CI workflow only runs when a version tag is pushed, which works well with this design.
+| Condition | Purpose |
+| --- | --- |
+| Valid HMAC-SHA256 signature | Verifies the request was signed using the shared secret. |
+| X-GitHub-Event = workflow_run | Checks that the event is related to a GitHub Actions workflow. |
+| action = completed | Ensures the workflow has finished running. |
+| workflow_run.conclusion = success | Prevents the refresh script from running if the build fails. |
+| workflow_run.name = Build and push Docker image | Checks that the completed workflow is the one used to build and publish my Docker image. |
+
+All five conditions must be met before the refresh script will execute.
+
+I chose the `workflow_run` event instead of `push` because a push event could trigger the refresh script before GitHub Actions finished building and publishing the Docker image.
+
+
+### Workflow Name
+
+When configuring the webhook, my primary concern was ensuring the refresh script did not run before GitHub Actions finished building and pushing the Docker image to Docker Hub. Since the refresh script stops and removes the existing container before pulling the latest image, I wanted to verify the new image was available before this happened.
+
+With the original configuration only checking for the signature, the payload was still available to view. The [GitHub Viewing Webhook Deliveries Documentation](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/viewing-webhook-deliveries) explains how the headers and payload can be viewed under Recent Deliveries.
+
+Upon inspection I saw the following section in the payload data:
+
+```json
+{
+    "action": "completed",
+    "workflow_run": {
+        "name": "Build and push Docker image",
+        "conclusion": "success"
+    }
+}
+```
+
+Knowing this was the name of my workflow on the GitHub Actions page, I thought that checking this value would make it so that the webhook only triggered after a successful push to docker.
+
+The [Hook Rules Documentation](https://github.com/adnanh/webhook/blob/master/docs/Hook-Rules.md) explains how multiple conditions can be checked before allowing a hook to execute. The [webhook example configuration](https://github.com/adnanh/webhook/blob/master/hooks.json.example) also provides an example of restricting a redeployment script to a specific branch.
+
+```json
+{
+    "match": {
+        "type": "value",
+        "value": "refs/heads/master",
+        "parameter": {
+            "source": "payload",
+            "name": "ref"
+        }
+    }
+}
+```
+
+Using this structure, I was able to piece together a hook rule to check for my desired value. Since the workflow name is located inside the `workflow_run` object, it can be accessed using `workflow_run.name`. The value being checked matches the name defined in my `docker-ci.yml` file from Project 6.
+
+Combining the matching structure from the webhook documentation with the information available in the GitHub payload resulted in the following rule:
+
+```json
+{
+    "match": {
+        "type": "value",
+        "value": "Build and push Docker image",
+        "parameter": {
+            "source": "payload",
+            "name": "workflow_run.name"
+        }
+    }
+}
+```
+
+The intention when adding these conditions was to make sure that my Docker build workflow had completed successfully before the script would run.
+
+After presenting my project and talking with the instructor, I realized that what I thought I was doing was not what I was doing. Researching workflows further revealed that by checking the workflow name, I was limiting the webhook to only trigger on this specific workflow.
+
+Since I only had one workflow, checking its name was not necessary. However, the configuration ended up being more flexible due to this inadvertent addition. Should the repository ever have a second workflow with a different name, this trigger rule would prevent that workflow from executing the refresh script and replacing the container unnecessarily.
+
 
 ### Workflow Trigger Testing
 
@@ -561,6 +627,12 @@ Screenshot showing that a webhook containing invalid signature is rejected. Logs
 
 - [adnanh/webhook](https://github.com/adnanh/webhook) - Webhook repository. Shows how to install and configure webhook in an ubuntu instance.
 
+- [Hook Rules Documentation](https://github.com/adnanh/webhook/blob/master/docs/Hook-Rules.md) - Matching values, using AND rules, and accessing nested payload properties.
+
+- [Webhook Example Configuration](https://github.com/adnanh/webhook/blob/master/hooks.json.example) - Restricting when a redeployment script can execute based on a value in the payload.
+
+- [GitHub Best Practices for Webhooks](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks) - Explains why incoming webhook events and actions should be checked before processing them.
+
 - [Hook Definition Documentation](https://github.com/adnanh/webhook/blob/master/docs/Hook-Definition.md) - configure hook ID, executable scripts, working directory, and signature verification rules.
 
 - [Webhook Command-line](https://github.com/adnanh/webhook/blob/master/docs/Webhook-Parameters.md) - command line options to start the listener
@@ -584,6 +656,8 @@ Screenshot showing that a webhook containing invalid signature is rejected. Logs
 - [Creating Webhooks on GitHub](https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks) - How to configure a repository webhook.
 
 - [GitHub Redelivery of webhook](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks) - Redeliver a test webhook.
+
+- [GitHub Viewing Webhook Deliveries](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/viewing-webhook-deliveries) - View headers and payload associated with a webhook delivery.
 
 - [Lucidchart](https://lucidchart.com) - Used to create the architecture diagram to represent the project.
 
